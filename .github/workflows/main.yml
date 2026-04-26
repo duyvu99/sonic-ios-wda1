@@ -1,0 +1,45 @@
+name: Build Sonic WDA IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '16.0'
+
+      - name: Build Sonic WebDriverAgent
+        run: |
+          mkdir build
+          # Sonic thường dùng scheme WebDriverAgentRunner
+          xcodebuild -project WebDriverAgent.xcodeproj \
+                     -scheme WebDriverAgentRunner \
+                     -destination 'generic/platform=iOS' \
+                     -configuration Release \
+                     -derivedDataPath build \
+                     CODE_SIGN_IDENTITY="" \
+                     CODE_SIGNING_REQUIRED=NO \
+                     CODE_SIGNING_ALLOWED=NO
+
+      - name: Create IPA
+        run: |
+          mkdir -p Payload
+          # Đường dẫn sản phẩm của Sonic có thể hơi khác, lệnh này sẽ tự tìm và copy
+          find build/Build/Products/Release-iphoneos -name "*.app" -exec cp -r {} Payload/ \;
+          zip -r SonicWDA.ipa Payload
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sonic-WDA-IPA
+          path: SonicWDA.ipa
